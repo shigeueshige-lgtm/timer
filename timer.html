@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>カウントダウンタイマー</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #22c55e;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: background-color 0.3s ease;
+    }
+
+    body.alarm-active {
+      animation: flashBg 0.8s infinite alternate;
+    }
+
+    @keyframes flashBg {
+      from { background-color: #0f172a; }
+      to   { background-color: #450a0a; }
+    }
+
+    .container {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 20px;
+      letter-spacing: 0.05em;
+    }
+
+    /* 時間入力エリア */
+    .input-group {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .time-field {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .time-field label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .time-field input {
+      width: 78px;
+      padding: 10px 6px;
+      font-size: 1.35rem;
+      font-weight: 600;
+      text-align: center;
+      color: var(--text);
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .time-field input:focus {
+      border-color: var(--accent);
+    }
+
+    .colon {
+      font-size: 1.5rem;
+      font-weight: 700;
+      padding-bottom: 10px;
+      color: var(--muted);
+    }
+
+    /* クイックプリセット */
+    .presets {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .preset-btn {
+      background-color: rgba(56, 189, 248, 0.1);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .preset-btn:hover {
+      background-color: rgba(56, 189, 248, 0.2);
+    }
+
+    /* 残り時間表示 */
+    .display {
+      font-size: clamp(2.8rem, 11vw, 4rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      padding: 20px 12px;
+      margin-bottom: 24px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      user-select: none;
+    }
+
+    .display.finished {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    /* アクションボタン */
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    button.action-btn {
+      flex: 1;
+      padding: 13px 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform 0.1s, background-color 0.2s, opacity 0.2s;
+    }
+
+    button.action-btn:active {
+      transform: scale(0.98);
+    }
+
+    button.action-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #startBtn {
+      background-color: var(--accent);
+      color: #082f49;
+    }
+
+    #startBtn:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    #pauseBtn {
+      background-color: #eab308;
+      color: #422006;
+    }
+
+    #resetBtn {
+      background-color: #334155;
+      color: var(--text);
+    }
+
+    #resetBtn:hover:not(:disabled) {
+      background-color: #475569;
+    }
+
+    /* 完了メッセージバナー */
+    .alert-box {
+      display: none;
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 12px;
+      background-color: rgba(239, 68, 68, 0.15);
+      border: 1px solid var(--danger);
+      color: #fecaca;
+    }
+
+    .alert-box.show {
+      display: block;
+    }
+
+    .alert-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #fca5a5;
+    }
+
+    .alert-desc {
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    #stopAlarmBtn {
+      background-color: var(--danger);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #stopAlarmBtn:hover {
+      background-color: var(--danger-hover);
+    }
+
+    .note {
+      margin-top: 14px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>カウントダウンタイマー</h1>
+
+    <!-- 時間・分・秒の入力 -->
+    <div class="input-group">
+      <div class="time-field">
+        <label for="hoursInput">時間</label>
+        <input type="number" id="hoursInput" min="0" max="99" value="0" />
+      </div>
+      <span class="colon">:</span>
+      <div class="time-field">
+        <label for="minutesInput">分</label>
+        <input type="number" id="minutesInput" min="0" max="59" value="1" />
+      </div>
+      <span class="colon">:</span>
+      <div class="time-field">
+        <label for="secondsInput">秒</label>
+        <input type="number" id="secondsInput" min="0" max="59" value="0" />
+      </div>
+    </div>
+
+    <!-- よく使う時間プリセット -->
+    <div class="presets">
+      <button type="button" class="preset-btn" data-sec="10">10秒</button>
+      <button type="button" class="preset-btn" data-sec="60">1分</button>
+      <button type="button" class="preset-btn" data-sec="180">3分</button>
+      <button type="button" class="preset-btn" data-sec="300">5分</button>
+    </div>
+
+    <!-- 残り時間表示 -->
+    <div id="display" class="display">00:01:00</div>
+
+    <!-- 操作ボタン -->
+    <div class="controls">
+      <button type="button" id="startBtn" class="action-btn">スタート</button>
+      <button type="button" id="pauseBtn" class="action-btn" disabled>一時停止</button>
+      <button type="button" id="resetBtn" class="action-btn">リセット</button>
+    </div>
+
+    <!-- 0になったときの警告メッセージ -->
+    <div id="alertBox" class="alert-box" role="alert" aria-live="assertive">
+      <div class="alert-title">時間になりました！</div>
+      <div class="alert-desc" id="alertMessage">設定したカウントダウンが 00:00:00 に到達しました。</div>
+      <button type="button" id="stopAlarmBtn">警告音を止める</button>
+    </div>
+
+    <p class="note">※ 警告音はブラウザのWeb Audio APIで生成しています。</p>
+  </div>
+
+  <script>
+    const hoursInput = document.getElementById("hoursInput");
+    const minutesInput = document.getElementById("minutesInput");
+    const secondsInput = document.getElementById("secondsInput");
+    const display = document.getElementById("display");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const alertBox = document.getElementById("alertBox");
+    const alertMessage = document.getElementById("alertMessage");
+    const stopAlarmBtn = document.getElementById("stopAlarmBtn");
+    const presetBtns = document.querySelectorAll(".preset-btn");
+
+    let remainingSeconds = 60;
+    let targetEndTime = null;
+    let timerId = null;
+    let isRunning = false;
+
+    // Web Audio API による警告音制御
+    let audioCtx = null;
+    let alarmIntervalId = null;
+
+    function getInputTotalSeconds() {
+      const h = Math.max(0, Math.min(99, parseInt(hoursInput.value, 10) || 0));
+      const m = Math.max(0, Math.min(59, parseInt(minutesInput.value, 10) || 0));
+      const s = Math.max(0, Math.min(59, parseInt(secondsInput.value, 10) || 0));
+      hoursInput.value = h;
+      minutesInput.value = m;
+      secondsInput.value = s;
+      return h * 3600 + m * 60 + s;
+    }
+
+    function formatTime(totalSec) {
+      const safeSec = Math.max(0, Math.floor(totalSec));
+      const h = Math.floor(safeSec / 3600);
+      const m = Math.floor((safeSec % 3600) / 60);
+      const s = safeSec % 60;
+      return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+    }
+
+    function updateDisplay(sec) {
+      display.textContent = formatTime(sec);
+      document.title = isRunning || sec > 0 ? `${formatTime(sec)} - カウントダウンタイマー` : "カウントダウンタイマー";
+    }
+
+    function playBeepPattern() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+
+      // 3連ビープ音を生成
+      const now = audioCtx.currentTime;
+      const beepCount = 3;
+      const beepDuration = 0.14;
+      const gap = 0.1;
+
+      for (let i = 0; i < beepCount; i++) {
+        const startTime = now + i * (beepDuration + gap);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = "square";
+        osc.frequency.setValueAtTime(880, startTime); // A5 警告音
+
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.18, startTime + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + beepDuration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(startTime);
+        osc.stop(startTime + beepDuration + 0.01);
+      }
+    }
+
+    function startAlarm() {
+      stopAlarm();
+      document.body.classList.add("alarm-active");
+      display.classList.add("finished");
+      alertMessage.textContent = `設定した時間が 00:00:00 になりました（${new Date().toLocaleTimeString("ja-JP")}）`;
+      alertBox.classList.add("show");
+
+      playBeepPattern();
+      alarmIntervalId = setInterval(playBeepPattern, 1200);
+    }
+
+    function stopAlarm() {
+      if (alarmIntervalId !== null) {
+        clearInterval(alarmIntervalId);
+        alarmIntervalId = null;
+      }
+      document.body.classList.remove("alarm-active");
+      display.classList.remove("finished");
+      alertBox.classList.remove("show");
+    }
+
+    function setInputsDisabled(disabled) {
+      hoursInput.disabled = disabled;
+      minutesInput.disabled = disabled;
+      secondsInput.disabled = disabled;
+      presetBtns.forEach((btn) => (btn.disabled = disabled));
+    }
+
+    function tick() {
+      const diffMs = targetEndTime - Date.now();
+      const nextSec = Math.max(0, Math.ceil(diffMs / 1000));
+      remainingSeconds = nextSec;
+      updateDisplay(remainingSeconds);
+
+      if (nextSec <= 0) {
+        clearInterval(timerId);
+        timerId = null;
+        isRunning = false;
+        setInputsDisabled(false);
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+        startAlarm();
+      }
+    }
+
+    function startTimer() {
+      stopAlarm();
+
+      // 入力欄から最新値を取得（一時停止中からの再開でなければ）
+      if (!isRunning) {
+        const inputSec = getInputTotalSeconds();
+        if (remainingSeconds <= 0 && inputSec > 0) {
+          remainingSeconds = inputSec;
+        } else if (remainingSeconds <= 0 && inputSec <= 0) {
+          alertMessage.textContent = "1秒以上の時間を設定してください。";
+          alertBox.classList.add("show");
+          stopAlarmBtn.style.display = "none";
+          return;
+        }
+      }
+
+      stopAlarmBtn.style.display = "inline-block";
+      isRunning = true;
+      setInputsDisabled(true);
+      startBtn.disabled = true;
+      pauseBtn.disabled = false;
+
+      targetEndTime = Date.now() + remainingSeconds * 1000;
+      updateDisplay(remainingSeconds);
+
+      clearInterval(timerId);
+      timerId = setInterval(tick, 200);
+    }
+
+    function pauseTimer() {
+      if (!isRunning) return;
+      clearInterval(timerId);
+      timerId = null;
+      isRunning = false;
+      remainingSeconds = Math.max(0, Math.ceil((targetEndTime - Date.now()) / 1000));
+      updateDisplay(remainingSeconds);
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+    }
+
+    function resetTimer() {
+      clearInterval(timerId);
+      timerId = null;
+      isRunning = false;
+      stopAlarm();
+      setInputsDisabled(false);
+
+      const inputSec = getInputTotalSeconds();
+      remainingSeconds = inputSec;
+      updateDisplay(remainingSeconds);
+
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+    }
+
+    // 入力変更時に残り時間表示を同期
+    [hoursInput, minutesInput, secondsInput].forEach((input) => {
+      input.addEventListener("input", () => {
+        if (isRunning) return;
+        stopAlarm();
+        remainingSeconds = getInputTotalSeconds();
+        updateDisplay(remainingSeconds);
+      });
+    });
+
+    // プリセットボタン
+    presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (isRunning) return;
+        stopAlarm();
+        const total = parseInt(btn.dataset.sec, 10) || 0;
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        hoursInput.value = h;
+        minutesInput.value = m;
+        secondsInput.value = s;
+        remainingSeconds = total;
+        updateDisplay(remainingSeconds);
+      });
+    });
+
+    startBtn.addEventListener("click", startTimer);
+    pauseBtn.addEventListener("click", pauseTimer);
+    resetBtn.addEventListener("click", resetTimer);
+    stopAlarmBtn.addEventListener("click", stopAlarm);
+
+    // 初期表示
+    remainingSeconds = getInputTotalSeconds();
+    updateDisplay(remainingSeconds);
+  </script>
+</body>
+</html>
